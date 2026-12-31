@@ -100,6 +100,17 @@ uv sync --python 3.10 --extra render
 `gsplat` 可能需要兼容的预编译 wheel，或在本机编译 CUDA/C++ 扩展。基础的图像转 PLY
 流程不依赖此可选组件。
 
+## 开发
+
+后端代码在 `src/sharp_desktop/`；`src/sharp/` 是 Apple 的代码，尽量和上游保持一致。
+结构、三条规则和下一步见 [docs/architecture.md](docs/architecture.md)。
+
+测试用假的模型代替 SHARP，所以不需要显卡，也不需要 PyTorch：
+
+```powershell
+uv run --no-project --python 3.10 --with-requirements tests/requirements.txt python -m pytest
+```
+
 ## 可选的图像扩展控制
 
 只有在本机已安装并登录支持图像生成的 Codex CLI 时，图像扩展面板才可使用。启动图像
@@ -128,5 +139,5 @@ WebUI 与视频/SBS 工作流基础来自
 
 本仓库适合公开获取源代码和测试，但 fork 新增的应用层目前仍标记为 **Beta**，而不是
 Stable/1.0。原因包括：尚未通过自动化流程验证从全新 clone 到安装运行的完整路径；CI
-尚未覆盖所支持的 GPU 与平台组合；可选 CUDA/gsplat 的安装依赖具体环境；长视频任务
+只测试不需要显卡的部分；可选 CUDA/gsplat 的安装依赖具体环境；长视频任务
 可能占用大量 RAM、VRAM 和存储空间。

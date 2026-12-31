@@ -107,6 +107,18 @@ uv sync --python 3.10 --extra render
 `gsplat` may require a compatible prebuilt wheel or a local CUDA/C++ build. The base
 image-to-PLY workflow can be used without this optional extra.
 
+## Development
+
+The backend lives in `src/sharp_desktop/`; `src/sharp/` is Apple's code and stays as close to
+upstream as possible. [docs/architecture.md](docs/architecture.md) (Chinese) explains the
+structure, its three rules, and the next steps.
+
+The tests replace the model, so they need neither a GPU nor PyTorch:
+
+```powershell
+uv run --no-project --python 3.10 --with-requirements tests/requirements.txt python -m pytest
+```
+
 ## Optional image extension controls
 
 The image-extension panel is available only when a local Codex CLI with image generation
@@ -139,8 +151,8 @@ image-extension, and long-video workflows are under active development.
 
 This repository is suitable for public source use and testing, but the fork-specific
 application layer is currently marked **Beta** rather than Stable/1.0 because clean-clone
-installation is not yet tested automatically, supported GPU/platform combinations are
-not yet covered by CI, optional CUDA/gsplat installation is environment-dependent, and
+installation is not yet tested automatically, the GPU paths are not covered by
+CI, optional CUDA/gsplat installation is environment-dependent, and
 long video jobs can consume substantial RAM, VRAM, and storage.
 
 > [!NOTE]
