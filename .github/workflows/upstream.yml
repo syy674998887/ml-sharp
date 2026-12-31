@@ -1,0 +1,37 @@
+name: Upstream
+
+# Tells you by a failed run (GitHub sends a mail) that Apple changed the model code.
+# It only looks: merging stays a manual step, described in docs/architecture.md.
+
+on:
+  schedule:
+    - cron: "0 14 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - run: git fetch https://github.com/apple/ml-sharp main
+      - name: Look for code changes that are not merged yet
+        run: |
+          base=$(git merge-base HEAD FETCH_HEAD)
+          if git diff --quiet "$base" FETCH_HEAD -- src pyproject.toml; then
+            echo "Nothing new in src/ or pyproject.toml." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          {
+            echo "Apple changed code that this fork does not have yet:"
+            echo '```'
+            git log --oneline "$base..FETCH_HEAD" -- src pyproject.toml
+            git diff --stat "$base" FETCH_HEAD -- src pyproject.toml
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          exit 1
