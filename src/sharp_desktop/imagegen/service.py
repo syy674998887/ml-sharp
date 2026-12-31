@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import atexit
 import logging
 import shutil
 import threading
@@ -100,6 +101,7 @@ class ImageExtender:
         self._one_job_at_a_time = threading.Semaphore(1)
         self.jobs: JobStore[ExtensionJob] = JobStore()
         root.mkdir(parents=True, exist_ok=True)
+        atexit.register(self._stop_all)
 
     def create(
         self, upload: Path, settings: ExtensionSettings, variants: int, agent_count: int
@@ -144,6 +146,12 @@ class ImageExtender:
         for agent in job.agents:
             if agent.run is not None and agent.run.process is not None:
                 codex.stop_process_tree(agent.run.process)
+
+    def _stop_all(self) -> None:
+        """Leave no Codex process behind when the backend ends."""
+        for job in self.jobs.all():
+            if not job.is_finished:
+                self.stop(job)
 
     def _run(self, job: ExtensionJob) -> None:
         with self._one_job_at_a_time:

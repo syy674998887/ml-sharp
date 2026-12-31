@@ -53,7 +53,8 @@ class SharpScene:
     def save_ply(self, path: Path) -> None:
         """Write the scene as a 3D Gaussian Splatting PLY file."""
         width, height = self.image_size
-        save_ply(self.gaussians, self.focal_px, (height, width), path)
+        with _translated_memory_errors():
+            save_ply(self.gaussians, self.focal_px, (height, width), path)
 
     def without_faint_gaussians(self, opacity_threshold: float) -> Gaussians3D:
         """Drop the nearly transparent Gaussians that show up as halos."""

@@ -12,6 +12,8 @@ from typing import Any
 from flask import request
 from werkzeug.datastructures import FileStorage
 
+from sharp_desktop.library import delete_quietly
+
 QUALITIES = {"fast": True, "balanced": False}
 
 
@@ -56,7 +58,7 @@ def save_upload(file: FileStorage) -> Path:
             file.save(target)
         except BaseException:
             target.close()
-            path.unlink(missing_ok=True)
+            delete_quietly(path)
             raise
     return path
 
@@ -68,7 +70,7 @@ def temporary_upload(file: FileStorage) -> Iterator[Path]:
     try:
         yield path
     finally:
-        path.unlink(missing_ok=True)
+        delete_quietly(path)
 
 
 def json_text(name: str, default: str = "") -> str:

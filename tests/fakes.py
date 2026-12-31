@@ -35,6 +35,8 @@ class FakeEngine:
     max_batch: int = 8
     render_failures: list[int] = field(default_factory=list)
     batches: list[int] = field(default_factory=list)
+    options: list[tuple[float | None, bool]] = field(default_factory=list)
+    views: list[StereoView] = field(default_factory=list)
     before_batch: Callable[[int], None] = lambda number: None
     released: int = 0
     loaded: bool = False
@@ -51,6 +53,7 @@ class FakeEngine:
 
     def reconstruct(self, frames, *, focal_px=None, fast=False) -> list[FakeScene]:
         self.batches.append(len(frames))
+        self.options.append((focal_px, fast))
         self.before_batch(len(self.batches))
         if len(frames) > self.max_batch:
             raise EngineOutOfMemoryError("CUDA out of memory")
@@ -59,6 +62,7 @@ class FakeEngine:
     def stereo_renderer(self, view: StereoView):
         if not self.has_renderer:
             raise EngineUnavailableError("gsplat is missing")
+        self.views.append(view)
         calls = 0
 
         def render(scene: FakeScene) -> np.ndarray:
@@ -91,6 +95,7 @@ else:
     assert "Use $imagegen" in sys.stdin.read()
     thread = uuid.uuid4().hex
     event(type="thread.started", thread_id=thread)
+    Path("pid.txt").write_text(str(os.getpid()), encoding="utf-8")
     if os.environ.get("FAKE_ERROR"):
         event(type="turn.failed", error={"message": os.environ["FAKE_ERROR"]})
         sys.exit(1)

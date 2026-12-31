@@ -6,6 +6,8 @@ These tests need torch and fail when an upstream update changes something the ad
 from __future__ import annotations
 
 import sys
+import threading
+import time
 import types
 
 import numpy as np
@@ -94,6 +96,38 @@ def test_focal_length_of_manual_lenses_falls_back(engine, tmp_path):
     focal_px = engine.read_photo(tmp_path / "manual.jpg").focal_px
 
     assert focal_px == engine.read_photo(tmp_path / "none.jpg").focal_px > 0
+
+
+def test_runs_one_prediction_at_a_time(frames):
+    running = []
+
+    def network(images, disparity_factor):
+        running.append(1)
+        overlaps.append(len(running) > 1)
+        time.sleep(0.05)
+        running.pop()
+        return fake_network(images, disparity_factor)
+
+    overlaps = []
+    engine = adapter.SharpEngine()
+    engine._loaded = (network, torch.device("cpu"))
+    threads = [threading.Thread(target=engine.reconstruct, args=(frames,)) for _ in range(3)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert overlaps == [False, False, False]
+
+
+def test_running_out_of_memory_while_saving_is_translated(engine, frames, tmp_path, monkeypatch):
+    def exhausted(*args):
+        raise RuntimeError("CUDA out of memory")
+
+    monkeypatch.setattr(adapter, "save_ply", exhausted)
+
+    with pytest.raises(EngineOutOfMemoryError):
+        engine.reconstruct(frames[:1])[0].save_ply(tmp_path / "scene.ply")
 
 
 def test_translates_memory_errors(frames):

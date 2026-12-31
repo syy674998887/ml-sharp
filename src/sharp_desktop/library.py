@@ -49,6 +49,18 @@ def safe_stem(filename: str, fallback: str) -> str:
     return stem
 
 
+def delete_quietly(path: Path) -> None:
+    """Delete a temporary file, leaving it behind if that is not possible.
+
+    Windows refuses while the file is open, for example in a virus scanner. That must
+    not hide the result or the error of the work the file was for.
+    """
+    try:
+        path.unlink(missing_ok=True)
+    except OSError as exc:
+        LOGGER.warning("Unable to delete %s: %s", path, exc)
+
+
 def natural_sort_key(path: Path) -> tuple:
     """Sort key that orders numbers inside names by value."""
     return tuple(

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import socket
+
 import pytest
 
 
@@ -27,7 +29,10 @@ def test_other_websites_are_refused(client, headers):
     assert client.post("/clear_memory_cache", headers=headers).status_code == 403
 
 
-@pytest.mark.parametrize("host", ["127.0.0.1:7860", "localhost:7860", "[::1]:7860", "192.168.1.5"])
+@pytest.mark.parametrize(
+    "host",
+    ["127.0.0.1:7860", "localhost:7860", "[::1]:7860", "192.168.1.5", socket.gethostname()],
+)
 def test_the_own_page_is_allowed(client, host):
     headers = {"Host": host, "Origin": f"http://{host}"}
 

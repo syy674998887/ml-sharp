@@ -129,12 +129,14 @@ def test_stopped_movie_is_reported_only_once_it_is_playable(client, engine, outp
             client.post(f"/stop_job/{wait_until(lambda: job_id)}")
 
     engine.before_batch = stop
-    job_id = start(client, make_video(10), output_mode="sbs_movie")
+    video = make_video(10, audio_seconds=1.0)
+    job_id = start(client, video, output_mode="sbs_movie")
     status = wait_for(client, job_id)
 
     assert status["status"] == "stopped"
     assert "A partial result is available" in status["error"]
-    assert frame_count(output / status["files"][0]) == 3
+    movie = str(output / status["files"][0])
+    assert imageio_ffmpeg.count_frames_and_secs(movie) == (3, pytest.approx(0.3, abs=0.1))
 
 
 def test_missing_renderer_fails_before_any_work(client, engine, output, make_video):
@@ -145,6 +147,28 @@ def test_missing_renderer_fails_before_any_work(client, engine, output, make_vid
     assert (status["status"], status["error"]) == ("error", "gsplat is missing")
     assert engine.batches == []
     assert not list(output.glob("*_frames"))
+
+
+def test_movie_settings_reach_the_renderer(client, engine, make_video):
+    form = {"stereo_offset": 0.03, "opacity_threshold": 0.2, "brightness_factor": 1.5}
+    options = {"output_mode": "sbs_movie", "quality": "fast", **form}
+
+    wait_for(client, start(client, make_video(1), **options))
+
+    (view,) = engine.views
+    assert (view.eye_offset, view.opacity_threshold, view.brightness) == (0.03, 0.2, 1.5)
+    assert engine.options == [(None, True)]
+
+
+def test_videos_leave_no_temporary_files(client, make_video, tmp_path, monkeypatch):
+    video = make_video(2)
+    folder = tmp_path / "temporary"
+    folder.mkdir()
+    monkeypatch.setattr("tempfile.tempdir", str(folder))
+
+    wait_for(client, start(client, video))
+
+    wait_until(lambda: not list(folder.iterdir()))
 
 
 def test_broken_video_ends_with_an_error(client, tmp_path):

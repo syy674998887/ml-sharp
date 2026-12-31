@@ -16,6 +16,13 @@ def test_photo_becomes_ply_with_thumbnail(client, output):
     assert client.get(result["thumbnail_url"]).mimetype == "image/jpeg"
 
 
+@pytest.mark.parametrize(("quality", "fast"), [("fast", True), ("balanced", False)])
+def test_focal_length_and_quality_reach_the_engine(client, engine, quality, fast):
+    client.post("/generate", data={"image": image_upload(), "quality": quality})
+
+    assert engine.options == [(50.0, fast)]
+
+
 @pytest.mark.parametrize(
     ("form", "message"),
     [
@@ -39,6 +46,21 @@ def test_batch_reports_each_bad_file_and_keeps_the_rest(client):
 
     assert [item["filename"][:2] for item in result["items"]] == ["a_"]
     assert [error["filename"] for error in result["errors"]] == ["b.txt", "c.png"]
+
+
+def test_a_locked_upload_does_not_hide_the_real_error(client, tmp_path, monkeypatch):
+    monkeypatch.setattr("tempfile.tempdir", str(tmp_path))
+
+    def refuse(path, missing_ok=False):
+        raise PermissionError("used by another process")
+
+    monkeypatch.setattr("pathlib.Path.unlink", refuse)
+
+    broken = client.post("/generate", data={"image": (io.BytesIO(b"broken"), "a.png")})
+    fine = client.post("/generate", data={"image": image_upload()})
+
+    assert "cannot identify image file" in broken.json["error"]
+    assert fine.status_code == 200
 
 
 def test_uploads_leave_no_temporary_files(client, tmp_path, monkeypatch):

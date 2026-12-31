@@ -20,7 +20,14 @@ from PIL import Image
 from .engines import Engine, EngineOutOfMemoryError, Scene, StereoView
 from .images import to_rgb_array
 from .jobs import VideoJob
-from .library import DEFAULT_FPS, FRAMES_SUFFIX, MOVIE_SUFFIX, SEQUENCE_SUFFIX, Library
+from .library import (
+    DEFAULT_FPS,
+    FRAMES_SUFFIX,
+    MOVIE_SUFFIX,
+    SEQUENCE_SUFFIX,
+    Library,
+    delete_quietly,
+)
 
 LOGGER = logging.getLogger(__name__)
 
@@ -161,7 +168,7 @@ def run_video_job(job: VideoJob, request: VideoRequest, engine: Engine, library:
         LOGGER.exception("Video job %s failed", job.id)
         job.finish("error", str(exc) or type(exc).__name__)
     finally:
-        request.path.unlink(missing_ok=True)
+        delete_quietly(request.path)
 
 
 def _reconstruct_video(

@@ -10,6 +10,7 @@ from conftest import image_upload, wait_until
 from PIL import Image
 
 from sharp_desktop.imagegen import codex as codex_cli
+from sharp_desktop.imagegen import service
 from sharp_desktop.imagegen.prompt import ExtensionSettings, build_prompt, parse_edges
 
 pytestmark = pytest.mark.usefixtures("codex")
@@ -110,9 +111,38 @@ def test_signed_out_codex_is_explained(client, codex):
 
 def test_missing_codex_is_explained(client, codex):
     codex.delenv("SHARP_CODEX")
+    codex.delenv("LOCALAPPDATA", raising=False)
     codex.setenv("PATH", "")
 
     assert not client.get("/codex/status").json["available"]
+
+
+def test_stop_ends_the_codex_process(client, codex, output):
+    codex.setenv("FAKE_DELAY", "30")
+    job_id = extend(client, variants=2).json["job_id"]
+    wait_until(lambda: client.get(f"/imagegen/status/{job_id}").json["outputs"])
+    pid = int((output / "imagegen" / "jobs" / job_id / "pid.txt").read_text(encoding="utf-8"))
+    assert _is_running(pid)
+
+    client.post(f"/imagegen/stop/{job_id}")
+
+    wait_until(lambda: not _is_running(pid))
+
+
+def test_codex_that_never_ends_times_out(client, codex):
+    codex.setattr(service, "TIMEOUT_SECONDS", 0.5)
+    codex.setenv("FAKE_DELAY", "30")
+    data = wait_for(client, extend(client, variants=2).json["job_id"])
+
+    assert (data["status"], len(data["outputs"])) == ("timeout", 1)
+
+
+def _is_running(pid):
+    if os.name == "nt":
+        command = ["tasklist", "/FI", f"PID eq {pid}", "/NH"]
+        return str(pid) in subprocess.run(command, capture_output=True, text=True).stdout
+    result = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True)
+    return bool(result.stdout.strip()) and not result.stdout.startswith("Z")
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Windows stops the tree through taskkill")

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import socket
 from ipaddress import ip_address
 from urllib.parse import urlsplit
 
@@ -12,8 +13,8 @@ def reject_foreign_requests():
     """Refuse requests that come from another site or under a foreign host name.
 
     The server has no login, and any page open in a browser can send forms to
-    localhost. A matching Origin rules that out. Requiring localhost or a plain IP
-    address as the host rules out a foreign domain that points to this computer.
+    localhost. A matching Origin rules that out. Requiring this computer's name or a
+    plain IP address as the host rules out a foreign domain that points here.
     """
     origin = request.headers.get("Origin")
     is_same_origin = origin is None or urlsplit(origin).netloc == request.host
@@ -23,8 +24,11 @@ def reject_foreign_requests():
 
 
 def _is_local_name(host: str | None) -> bool:
-    if host is None or host == "localhost":
-        return host is not None
+    if host is None:
+        return False
+    computer = socket.gethostname().lower()
+    if host in {"localhost", computer, f"{computer}.local"}:
+        return True
     try:
         ip_address(host)
     except ValueError:
